@@ -6,9 +6,10 @@ import { cn } from '../lib/utils';
 interface UploadZoneProps {
   onUpload: (files: File[]) => Promise<void>;
   onClose: () => void;
+  error?: string | null;
 }
 
-export function UploadZone({ onUpload, onClose }: UploadZoneProps) {
+export function UploadZone({ onUpload, onClose, error }: UploadZoneProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -127,6 +128,12 @@ export function UploadZone({ onUpload, onClose }: UploadZoneProps) {
             )}
           </AnimatePresence>
         </div>
+
+        {error && (
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <p className="text-sm text-red-600">{error}</p>
+          </div>
+        )}
       </motion.div>
     </div>
   );

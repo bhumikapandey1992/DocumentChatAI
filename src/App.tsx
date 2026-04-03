@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { ChatInterface, ThinkingStep } from './components/ChatInterface';
 import { UploadZone } from './components/UploadZone';
@@ -17,10 +17,60 @@ export default function App() {
   const [thinkingStep, setThinkingStep] = useState<ThinkingStep>(null);
   const [currentSources, setCurrentSources] = useState<Source[]>([]);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  // Load documents from backend on mount
+  useEffect(() => {
+    const loadDocuments = async () => {
+      console.log('App mounted, loading documents from backend...');
+      try {
+        const response = await fetch(`${API_BASE_URL}/documents`);
+        if (response.ok) {
+          const docs = await response.json();
+          console.log('Documents fetched from backend:', docs);
+          setDocuments(docs);
+          // Also save to localStorage as backup
+          localStorage.setItem('documents', JSON.stringify(docs));
+        } else {
+          console.warn('Failed to fetch documents from backend, trying localStorage...');
+          const savedDocuments = localStorage.getItem('documents');
+          if (savedDocuments) {
+            const docs = JSON.parse(savedDocuments);
+            console.log('Restored documents from localStorage:', docs);
+            setDocuments(docs);
+          }
+        }
+      } catch (error) {
+        console.error('Error loading documents:', error);
+        // Fallback to localStorage
+        const savedDocuments = localStorage.getItem('documents');
+        if (savedDocuments) {
+          try {
+            const docs = JSON.parse(savedDocuments);
+            console.log('Restored documents from localStorage (error fallback):', docs);
+            setDocuments(docs);
+          } catch (parseError) {
+            console.error('Failed to parse localStorage documents:', parseError);
+          }
+        }
+      }
+    };
+
+    loadDocuments();
+  }, []);
+
+  // Save documents to localStorage as backup whenever they change
+  useEffect(() => {
+    console.log('Documents changed, saving to localStorage as backup:', documents);
+    if (documents.length > 0) {
+      localStorage.setItem('documents', JSON.stringify(documents));
+    }
+  }, [documents]);
 
   const selectedDoc = documents.find(d => d.id === selectedDocId);
 
   const handleUpload = async (files: File[]) => {
+    setUploadError(null);
     const uploaded: Document[] = [];
 
     for (const file of files) {
@@ -33,7 +83,8 @@ export default function App() {
       });
 
       if (!response.ok) {
-        throw new Error(`Upload failed for ${file.name}`);
+        setUploadError(`Upload failed for ${file.name}`);
+        continue;
       }
 
       const data: { document_id: number; filename: string } = await response.json();
@@ -108,7 +159,7 @@ export default function App() {
         body: JSON.stringify({
           question: content,
           document_id: selectedDoc.backendId,
-          top_k: 5,
+          top_k: 10,
         }),
       });
 
@@ -190,6 +241,7 @@ export default function App() {
           <UploadZone
             onUpload={handleUpload}
             onClose={() => setIsUploadOpen(false)}
+            error={uploadError}
           />
         )}
       </AnimatePresence>
