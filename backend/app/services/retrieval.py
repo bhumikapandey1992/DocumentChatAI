@@ -1,7 +1,12 @@
 from sqlalchemy.orm import Session
+import numpy as np
 
 from app.db.models import DocumentChunk
 from app.services.embeddings import embed_text
+
+
+def cosine_distance(a, b):
+    return 1 - np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
 
 
 def retrieve_relevant_chunks(
@@ -15,8 +20,23 @@ def retrieve_relevant_chunks(
     rows = (
         db.query(DocumentChunk)
         .filter(DocumentChunk.document_id == document_id)
-        .order_by(DocumentChunk.embedding.cosine_distance(query_embedding))
-        .limit(limit)
         .all()
     )
-    return rows
+
+    if not rows:
+        return []
+
+    # Compute distances
+    distances = []
+    for row in rows:
+        # Convert JSON embedding back to numpy array if needed
+        embedding = row.embedding
+        if isinstance(embedding, list):
+            embedding = np.array(embedding)
+        dist = cosine_distance(query_embedding, embedding)
+        distances.append((dist, row))
+
+    # Sort by distance ascending
+    distances.sort(key=lambda x: x[0])
+
+    return [row for _, row in distances[:limit]]

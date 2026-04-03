@@ -4,7 +4,7 @@ from pydantic import BaseModel
 class ChatRequest(BaseModel):
     question: str
     document_id: int
-    top_k: int = 5
+    top_k: int = 10
 
 
 class SourceChunk(BaseModel):

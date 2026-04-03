@@ -33,7 +33,24 @@ def _parse_pdf(path: Path) -> str:
 
 def _parse_docx(path: Path) -> str:
     doc = DocxDocument(str(path))
-    return "\n".join(paragraph.text for paragraph in doc.paragraphs).strip()
+    text_content = []
+
+    # Extract text from paragraphs
+    for paragraph in doc.paragraphs:
+        if paragraph.text.strip():
+            text_content.append(paragraph.text.strip())
+
+    # Extract text from tables
+    for table in doc.tables:
+        for row in table.rows:
+            row_text = []
+            for cell in row.cells:
+                if cell.text.strip():
+                    row_text.append(cell.text.strip())
+            if row_text:
+                text_content.append(" | ".join(row_text))
+
+    return "\n".join(text_content).strip()
 
 
 def _parse_txt(path: Path) -> str:
